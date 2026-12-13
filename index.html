@@ -604,11 +604,11 @@ function saveWhatText(){
 }
 /* B-Active overtime shifts: hours x hourly rate x multiplier, paid with the pay month chosen */
 function hourlyRate(){var h=S().be.hourly;if(ownRate(h)&&+h>0)return +h;return r2((+S().be.basic||0)/(260/12*8))}
-function otAmount(o){return r2((+o.hours||0)*(+o.rate||0)*(+o.mult||1))}
+function otAmount(o){return o&&o.flat?r2(+o.amount||0):r2((+o.hours||0)*(+o.rate||0)*(+o.mult||1))}
 function otPaidIn(date){var m=mkOf(date);return date<=bePayday(m).date?m:addMonths(m,1)}
 function otFor(mk){return (S().be.overtime||[]).filter(function(o){return o.paidIn===mk}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0})}
 function multLabel(m){m=+m;return m===2?'double':(m===1.5?'time and a half':(m===1?'normal pay':m+' times'))}
-function resetOt(){ui.ot={date:'',hours:'',rate:'',mult:2,paidIn:'',note:'',paidTouched:false,error:''}}
+function resetOt(){ui.ot={kind:'hours',date:'',hours:'',rate:'',mult:2,amount:'',paidIn:'',note:'',paidTouched:false,error:''}}
 function otPreview(){var el=document.getElementById('ot-preview');if(!el)return;var o=ui.ot,rate=o.rate!==''?+o.rate:hourlyRate();el.textContent=(+o.hours||0)+' h \u00d7 '+R(rate)+' \u00d7 '+(+o.mult||0)+' = '+R(r2((+o.hours||0)*rate*(+o.mult||0)))}
 function beMonth(mk){
   var b=S().be;
@@ -1269,7 +1269,7 @@ function viewBE(){
   var rows='<div class="wf">'+
     wfRow('Basic salary','',R(be.basic),'','','in')+
     (be.unpaid||be.mode==='estimate'?wfRow('Unpaid leave',be.mode==='estimate'?'Daily rate is basic salary over 21.67 days':'',be.unpaid?R(be.unpaid):R(0),'','−'):'')+
-    (be.overtime?wfRow('Overtime',be.mode==='estimate'?otFor(mk).map(function(o){return fmtD(o.date)+', '+o.hours+' h at '+multLabel(o.mult)}).join('; '):'From your payslip',R(be.overtime),'','+'):'')+
+    (be.overtime?wfRow('Overtime & extra',be.mode==='estimate'?otFor(mk).map(function(o){return o.flat?(fmtD(o.date)+', '+(o.note||'extra work')):(fmtD(o.date)+', '+o.hours+' h at '+multLabel(o.mult))}).join('; '):'From your payslip',R(be.overtime),'','+'):'')+
     wfRow('Gross income','',R(be.gross),'tot','','in')+
     wfRow('PAYE tax',be.mode==='estimate'?'Your payslip rate, '+fmtPct(payeRate())+', on this month\'s salary':'',R(be.paye),'','−')+
     wfRow('UIF (employee)',be.mode==='estimate'?'Your payslip rate, '+fmtPct(uifRate())+', on this month\'s salary':'',R(be.uif),'','−')+
@@ -1292,19 +1292,22 @@ function viewBE(){
       '<div class="chips" style="margin-top:14px"><button class="btn small" data-act="rc-cam" data-kind="payslip">Take a photo of a payslip</button><button class="btn small" data-act="rc-pick" data-kind="payslip">Upload a photo of a payslip</button></div><div class="chips" style="margin-top:10px"><button class="btn small" data-act="slip-open">'+(be.mode==='payslip'?'Edit payslip figures':'Enter the real payslip')+'</button>'+(be.mode==='payslip'?'<button class="btn small ghost'+(ui.armed==='slip'?' danger':'')+'" data-act="slip-clear">'+(ui.armed==='slip'?'Sure?':'Go back to estimate')+'</button>':'')+'</div>'+form+'</div>';
   }
   var shifts=otFor(mk),ot=ui.ot,otRate=ot.rate!==''?ot.rate:hourlyRate();
-  var otCard='<div class="card"><h2>Overtime <small>Paid with '+monthLabel(mk)+' pay</small></h2>'+
-    (shifts.length?shifts.map(function(o){var arm=ui.armed==='o:'+o.id;return '<div class="mrow" style="grid-template-columns:96px minmax(0,1fr) auto auto"><div class="muted tnum" style="font-size:14px">'+fmtD(o.date)+'</div><div style="min-width:0"><div>'+o.hours+' h at '+multLabel(o.mult)+'</div><div class="note">'+R(o.rate)+' an hour'+(o.note?' · '+esc(o.note):'')+'</div></div><div class="tnum in" style="font-weight:500">'+R(otAmount(o))+'</div><button class="btn small '+(arm?'danger':'ghost')+'" data-act="ot-del" data-id="'+o.id+'">'+(arm?'Sure?':'Delete')+'</button></div>'}).join(''):'<p class="note">No overtime planned for this pay month.</p>')+
+  var otCard='<div class="card"><h2>Overtime & extra work <small>Paid with '+monthLabel(mk)+' pay</small></h2>'+
+    (shifts.length?shifts.map(function(o){var arm=ui.armed==='o:'+o.id;return '<div class="mrow" style="grid-template-columns:96px minmax(0,1fr) auto auto"><div class="muted tnum" style="font-size:14px">'+fmtD(o.date)+'</div><div style="min-width:0"><div>'+(o.flat?esc(o.note||'Extra work'):(o.hours+' h at '+multLabel(o.mult)))+'</div><div class="note">'+(o.flat?'Extra work':(R(o.rate)+' an hour'+(o.note?' · '+esc(o.note):'')))+'</div></div><div class="tnum in" style="font-weight:500">'+R(otAmount(o))+'</div><button class="btn small '+(arm?'danger':'ghost')+'" data-act="ot-del" data-id="'+o.id+'">'+(arm?'Sure?':'Delete')+'</button></div>'}).join(''):'<p class="note">No overtime planned for this pay month.</p>')+
     (be.mode==='payslip'&&shifts.length?'<p class="note" style="margin-top:8px">This month has a saved payslip, so its own figures are used. Put the overtime pay on the payslip.</p>':'')+
-    '<form class="form" data-form="ot" style="margin-top:14px">'+
+    '<div class="chips" style="margin-top:14px;margin-bottom:2px"><button type="button" class="chip'+(ot.kind!=='flat'?' on':'')+'" data-act="ot-kind" data-k="hours">By hours</button><button type="button" class="chip'+(ot.kind==='flat'?' on':'')+'" data-act="ot-kind" data-k="flat">Flat amount</button></div>'+
+    '<form class="form" data-form="ot" style="margin-top:6px">'+
     '<div class="fld"><label for="ot-date">Day worked</label><input id="ot-date" type="date" data-b="ot.date" value="'+esc(ot.date)+'" required></div>'+
-    '<div class="fld"><label for="ot-hours">Hours</label><input id="ot-hours" type="number" inputmode="decimal" step="0.25" min="0" data-b="ot.hours" value="'+esc(ot.hours)+'" placeholder="6" required></div>'+
-    '<div class="fld"><label for="ot-rate">Hourly rate (R)</label><input id="ot-rate" type="number" inputmode="decimal" step="any" min="0" data-b="ot.rate" value="'+esc(otRate)+'" required></div>'+
-    '<div class="fld"><label for="ot-mult">Pay multiplier</label><input id="ot-mult" type="number" inputmode="decimal" step="0.25" min="1" data-b="ot.mult" value="'+esc(ot.mult)+'" required></div>'+
+    (ot.kind==='flat'
+      ?'<div class="fld"><label for="ot-amt">Amount (R)</label><input id="ot-amt" type="number" inputmode="decimal" step="any" min="0" data-b="ot.amount" value="'+esc(ot.amount)+'" placeholder="600" required></div>'
+      :'<div class="fld"><label for="ot-hours">Hours</label><input id="ot-hours" type="number" inputmode="decimal" step="0.25" min="0" data-b="ot.hours" value="'+esc(ot.hours)+'" placeholder="6" required></div>'+
+       '<div class="fld"><label for="ot-rate">Hourly rate (R)</label><input id="ot-rate" type="number" inputmode="decimal" step="any" min="0" data-b="ot.rate" value="'+esc(otRate)+'" required></div>'+
+       '<div class="fld"><label for="ot-mult">Pay multiplier</label><input id="ot-mult" type="number" inputmode="decimal" step="0.25" min="1" data-b="ot.mult" value="'+esc(ot.mult)+'" required></div>')+
     '<div class="fld"><label for="ot-paid">Paid with</label><input id="ot-paid" type="month" data-b="ot.paidIn" value="'+esc(ot.paidIn)+'" required></div>'+
-    '<div class="fld"><label for="ot-note">Note</label><input id="ot-note" data-b="ot.note" value="'+esc(ot.note)+'" placeholder="Sunday shift"></div>'+
-    '<div class="fld wide"><span class="note" id="ot-preview">'+(+ot.hours||0)+' h \u00d7 '+R(+otRate||0)+' \u00d7 '+(+ot.mult||0)+' = '+R(r2((+ot.hours||0)*(+otRate||0)*(+ot.mult||0)))+'</span><span class="note">Your hourly rate is your basic salary divided by 173.33 hours (21.67 days of 8 hours). Change it here or in Setup if your contract uses different hours. 2 means double pay.</span></div>'+
+    '<div class="fld'+(ot.kind==='flat'?' wide':'')+'"><label for="ot-note">'+(ot.kind==='flat'?'What was it':'Note')+'</label><input id="ot-note" data-b="ot.note" value="'+esc(ot.note)+'" placeholder="'+(ot.kind==='flat'?'Hyrox, flyer handout':'Sunday shift')+'"></div>'+
+    (ot.kind==='flat'?'<div class="fld wide"><span class="note">A one-off amount for extra work, added to your B-Active pay that month and taxed with it.</span></div>':'<div class="fld wide"><span class="note" id="ot-preview">'+(+ot.hours||0)+' h \u00d7 '+R(+otRate||0)+' \u00d7 '+(+ot.mult||0)+' = '+R(r2((+ot.hours||0)*(+otRate||0)*(+ot.mult||0)))+'</span><span class="note">Your hourly rate is your basic salary divided by 173.33 hours (21.67 days of 8 hours). Change it here or in Setup if your contract uses different hours. 2 means double pay.</span></div>')+
     (ot.error?'<div class="err">'+esc(ot.error)+'</div>':'')+
-    '<div class="actions"><button class="btn primary" type="submit">Add overtime</button></div></form></div>';
+    '<div class="actions"><button class="btn primary" type="submit">'+(ot.kind==='flat'?'Add extra work':'Add overtime')+'</button></div></form></div>';
   var L=b.loan,loanCard='';
   if(L&&+L.monthly&&+L.balance){
     var left=Math.ceil(L.balance/L.monthly);
@@ -1507,12 +1510,19 @@ document.addEventListener('submit',function(e){
   var f=e.target.getAttribute('data-form');if(!f)return;e.preventDefault();
   if(f==='va')submitVa();else if(f==='money')submitMoney();else if(f==='slip')submitSlip();
   else if(f==='ot'){
-    var oq=ui.ot,orate=oq.rate!==''?+oq.rate:hourlyRate();
-    if(!oq.date||!(+oq.hours>0)||!(orate>0)||!(+oq.mult>0)){oq.error='Add the day worked, the hours, and a rate above zero.';return render()}
+    var oq=ui.ot;
+    if(!oq.date){oq.error='Add the day worked.';return render()}
     var opaid=oq.paidIn||otPaidIn(oq.date);
-    S().be.overtime.push({id:uid(),date:oq.date,hours:+oq.hours,rate:r2(orate),mult:+oq.mult,paidIn:opaid,note:(oq.note||'').trim()});
+    if(oq.kind==='flat'){
+      if(!(+oq.amount>0)){oq.error='Add an amount above zero.';return render()}
+      S().be.overtime.push({id:uid(),date:oq.date,flat:true,amount:r2(+oq.amount),paidIn:opaid,note:(oq.note||'').trim()});
+    }else{
+      var orate=oq.rate!==''?+oq.rate:hourlyRate();
+      if(!(+oq.hours>0)||!(orate>0)||!(+oq.mult>0)){oq.error='Add the hours and a rate above zero.';return render()}
+      S().be.overtime.push({id:uid(),date:oq.date,hours:+oq.hours,rate:r2(orate),mult:+oq.mult,paidIn:opaid,note:(oq.note||'').trim()});
+    }
     markDirty('settings/main');ui.beMonth=opaid;ui.beYear=mkParse(opaid).y;resetOt();
-    toast('Overtime added. It is paid with '+monthLabel(opaid)+' pay.');render();
+    toast(oq.kind==='flat'?'Extra work added. Paid with '+monthLabel(opaid)+'.':'Overtime added. It is paid with '+monthLabel(opaid)+' pay.');render();
   }
   else if(f==='wk'){
     var q=ui.wk,rr=weekData(ui.week).recs.filter(function(r){return r.id===q.allow})[0];
@@ -1699,7 +1709,8 @@ document.addEventListener('click',function(e){
       else if(sc==='be'){ui.beMonth=d===0?mkOf(today):addMonths(ui.beMonth,d);ui.beYear=mkParse(ui.beMonth).y;ui.slipOpen=false}
       render();break}
     case 'refresh':refreshData();break;
-    case 'ot-del':if(arm('o:'+id)){S().be.overtime=S().be.overtime.filter(function(o){return o.id!==id});markDirty('settings/main');toast('Overtime removed');render()}break;
+    case 'ot-kind':ui.ot.kind=t.getAttribute('data-k');ui.ot.error='';render();break;
+    case 'ot-del':if(arm('o:'+id)){S().be.overtime=S().be.overtime.filter(function(o){return o.id!==id});markDirty('settings/main');toast('Removed');render()}break;
     case 'rc-cam':case 'rc-pick':{
       var rk=t.getAttribute('data-kind')||ui.rc.kind||'receipt';
       ui.voice.open=false;stopDict();rcClose();ui.rc=newRc(rk);ui.rc.open=true;render();

@@ -1,5 +1,5 @@
-// ApexBucks service worker. Build 16bb5b465b.
-const V = 'apexbucks-16bb5b465b';
+// ApexBucks service worker. Build 9c08920f44.
+const V = 'apexbucks-9c08920f44';
 const SHELL = ["./","index.html","manifest.webmanifest","logo.jpg","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/apple-touch-icon-180.png"];
 const EXT = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
 self.addEventListener('install', (e) => {
