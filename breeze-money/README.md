@@ -17,7 +17,8 @@ node breeze-money/build.mjs      # writes breeze-money/dist/
 Upload the `dist` folder to any static HTTPS host (GitHub Pages, Netlify, Cloudflare Pages).
 Open the site on a phone and choose Install app or Add to Home Screen. It then works offline.
 
-- B-Active overtime shifts (hours x hourly rate x multiplier) are added to the pay month they are paid with.
+- B-Active overtime and extra work are added to the pay month they are paid with. Two kinds: **by hours** (hours x hourly
+  rate x multiplier) or a **flat amount** with a label (e.g. a Hyrox event, a flyer handout). Both are taxed with that month's B-Active pay.
 - Tax is worked out from the payslip (PAYE and UIF divided by gross pay), never from built-in tax tables.
 - Virgin Active classes count automatically. You only tap **Cancel** on a class you did not teach (struck through, not
   counted anywhere); **Restore** undoes it. No per-class confirmation.
